@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Alquiler de productos ortopédicos en Promedik. Alquile andadores, muletas, botas walker y más. Av. Sarmiento 512.">
+    <title>Promedik | Cirugía y Ortopedia</title>
+    
+    <!-- Carga de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Configuración de colores corporativos de Promedik -->
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        promedik: {
+                            cyan: '#00AEEF',
+                            cyanhover: '#0095CC',
+                            dark: '#000000',
+                            light: '#F0F9FF',
+                            gray: '#333333'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Iconos Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        .glass-nav {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+        }
+        .hero-pattern {
+            background-color: #F8FAFC;
+            background-image: radial-gradient(#00AEEF 0.5px, transparent 0.5px);
+            background-size: 24px 24px;
+        }
+        @keyframes pulse-soft {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .wa-float-btn {
+            animation: pulse-soft 3s infinite;
+        }
+
+        /* Estilos de Modo Edición Activo */
+        .admin-active .editable-text {
+            border: 2px dashed #00AEEF !important;
+            padding: 4px;
+            border-radius: 6px;
+            background-color: rgba(0, 174, 239, 0.05);
+            outline: none;
+            transition: all 0.2s;
+            min-height: 1.5em;
+        }
+        .admin-active .editable-text:focus {
+            background-color: rgba(0, 174, 239, 0.15);
+            border-style: solid;
+            box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.25);
+        }
+        
+        .admin-active .editable-image-container {
+            position: relative;
+            cursor: pointer;
+        }
+        .admin-active .editable-image-container::after {
+            content: "📷 Cambiar Imagen";
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: rgba(0, 0, 0, 0.75);
+            color: white;
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            pointer-events: none;
+            transition: all 0.2s;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+        .admin-active .editable-image-container:hover::after {
+            background: #00AEEF;
+            transform: scale(1.05);
+        }
+        .admin-active .editable-image {
+            border: 3px dashed #00AEEF;
+            filter: brightness(0.9);
+        }
+        .admin-active .editable-image:hover {
+            filter: brightness(1.05);
+        }
+
+        /* Estilos para impresión (Generar PDF) */
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            .hero-pattern { background-image: none !important; background-color: white !important; }
+            .shadow-md, .shadow-2xl, .shadow-xl { box-shadow: none !important; border: 1px solid #e5e7eb !important; }
+            #productos { page-break-before: always; }
+            .print-break-inside-avoid { break-inside: avoid; page-break-inside: avoid; }
+            a { text-decoration: none !important; color: black !important; }
+        }
+        
+        /* Ocultar/Mostrar elementos admin */
+        .admin-only { display: none !important; }
+        .admin-active .admin-only { display: flex !important; }
+        .admin-active .product-card { border: 2px dashed #00AEEF; }
+    </style>
+</head>
+<body class="font-sans bg-gray-50 text-gray-800 antialiased selection:bg-promedik-cyan selection:text-white">
+
+    <!-- INPUT DE ARCHIVOS OCULTO PARA SUBIR IMÁGENES -->
+    <input type="file" id="admin-file-picker" accept="image/*" class="hidden">
+
+    <!-- BOTÓN FLOTANTE TEMPORAL PARA ACTIVAR EDICIÓN -->
+    <button id="btn-float-edit" onclick="solicitarAdmin()" class="fixed top-1/2 left-0 transform -translate-y-1/2 bg-slate-900 text-white p-4 rounded-r-2xl shadow-2xl z-50 flex items-center gap-2 hover:bg-promedik-cyan transition-all border-y-2 border-r-2 border-promedik-cyan no-print">
+        <i class="ph-fill ph-pencil-simple text-2xl"></i>
+        <span class="font-bold hidden sm:inline">Activar Edición</span>
+    </button>
+
+    <!-- BARRA DE ADMINISTRADOR (Oculta por defecto) -->
+    <div id="admin-toolbar" class="hidden no-print fixed top-0 left-0 w-full bg-slate-900 text-white z-[9999] py-3 px-4 md:px-6 flex flex-col lg:flex-row justify-between items-center shadow-2xl border-b-4 border-promedik-cyan gap-3">
+        <div class="flex items-center gap-3">
+            <i class="ph-fill ph-wrench text-promedik-cyan text-2xl"></i>
+            <div>
+                <span class="font-bold text-base md:text-lg block md:inline">Modo Edición Activado</span>
+                <span class="text-xs text-gray-400 block md:inline md:ml-2">Edita los textos de la página haciendo clic directamente sobre ellos. Cambia imágenes con un clic.</span>
+            </div>
+        </div>
+        <div class="flex flex-wrap gap-2 justify-center">
+            <button onclick="guardarCambiosEnNavegador()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-lg font-bold transition flex items-center gap-2 text-xs md:text-sm shadow-md">
+                <i class="ph-fill ph-floppy-disk text-lg"></i> Guardar Cambios
+            </button>
+            <button onclick="guardarComoPDF()" class="bg-white text-slate-900 hover:bg-gray-200 px-4 py-2 rounded-lg font-bold transition flex items-center gap-2 text-xs md:text-sm shadow-md">
+                <i class="ph-fill ph-file-pdf text-red-500 text-lg"></i> Guardar como PDF
+            </button>
+            <button onclick="exportarClienteHTML()" class="bg-promedik-cyan hover:bg-promedik-cyanhover text-white px-4 py-2 rounded-lg font-bold transition flex items-center gap-2 text-xs md:text-sm shadow-md">
+                <i class="ph-fill ph-download-simple text-lg"></i> Descargar Web para Cliente
+            </button>
+            <button onclick="restaurarOriginal()" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-2 rounded-lg font-bold transition text-xs md:text-sm shadow-md" title="Reinicia la página con el diseño original de fábrica">
+                Restaurar Original
+            </button>
+            <button onclick="cerrarAdmin()" class="bg-red-500 hover:bg-red-600 text-white px-3 py-2 rounded-lg font-bold transition text-xs md:text-sm shadow-md">
+                Salir
+            </button>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIONES Y MODALES PERSONALIZADOS -->
+    <div id="custom-modal" class="fixed inset-0 bg-black/60 z-[10000] hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 transform scale-95 transition-transform duration-300">
+            <div class="flex items-center gap-3 mb-4">
+                <div id="modal-icon-container" class="w-12 h-12 rounded-full flex items-center justify-center text-2xl"></div>
+                <h3 id="modal-title" class="text-xl font-bold text-gray-900">Mensaje</h3>
+            </div>
+            <p id="modal-message" class="text-gray-600 mb-6"></p>
+            <div id="modal-prompt-container" class="hidden mb-6">
+                <input type="password" id="modal-input" class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-promedik-cyan outline-none transition" placeholder="Introduce la clave aquí">
+            </div>
+            <div class="flex justify-end gap-3">
+                <button id="modal-btn-cancel" class="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 font-bold rounded-xl transition">Cancelar</button>
+                <button id="modal-btn-confirm" class="px-5 py-2.5 bg-promedik-cyan hover:bg-promedik-cyanhover text-white font-bold rounded-xl transition">Aceptar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ENCABEZADO -->
+    <header id="main-header" class="fixed w-full top-0 z-50 bg-white shadow-md transition-all duration-300 border-b border-gray-200">
+        <!-- Barra superior visible (Top Bar) -->
+        <div class="bg-promedik-cyan text-white py-2 px-4 sm:px-6 lg:px-8 text-sm font-semibold flex justify-center sm:justify-between items-center no-print">
+            <div class="hidden sm:flex items-center gap-6">
+                <span class="flex items-center gap-1"><i class="ph-fill ph-map-pin"></i> <span data-key="top-address" class="editable-text inline-block">Av. Sarmiento 512, Resistencia</span></span>
+                <span class="flex items-center gap-1"><i class="ph-fill ph-clock"></i> <span data-key="top-hours" class="editable-text inline-block">Lun-Vie 8-13hs y 17-21hs | Sáb 8-13hs</span></span>
+            </div>
+            <div class="flex items-center gap-2">
+                <span data-key="top-tagline" class="editable-text">Atención inmediata:</span>
+                <a href="tel:+5493624368602" class="hover:underline flex items-center gap-1 admin-disabled-link"><i class="ph-fill ph-phone"></i> <span data-key="top-phone" class="editable-text inline-block">362 436-8602</span></a>
+            </div>
+        </div>
+
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <!-- Logo Promedik -->
+                <div class="flex-shrink-0 flex items-center h-full py-2">
+                    <div class="h-full flex items-center editable-image-container">
+                        <img src="Promedik Chaco.jpg" data-key="logo-img" onerror="this.onerror=null; this.src='https://placehold.co/600x150/FFFFFF/00AEEF?text=PROMEDIK';" alt="Promedik Logo" class="h-full max-h-14 object-contain editable-image" title="Logo Promedik">
+                    </div>
+                </div>
+
+                <!-- Menú Desktop -->
+                <nav class="hidden md:flex items-center gap-8 no-print">
+                    <a href="#alquiler" class="text-promedik-gray hover:text-promedik-cyan transition-colors font-semibold text-sm uppercase tracking-wide">Alquiler</a>
+                    <a href="#productos" class="text-promedik-gray hover:text-promedik-cyan transition-colors font-semibold text-sm uppercase tracking-wide">Productos</a>
+                    <a href="#contacto" class="text-promedik-gray hover:text-promedik-cyan transition-colors font-semibold text-sm uppercase tracking-wide">Contacto</a>
+                    
+                    <div class="flex items-center gap-4 border-l border-gray-300 pl-6 ml-2">
+                        <a href="tel:+5493624368602" class="flex items-center gap-2 text-promedik-dark hover:text-promedik-cyan transition">
+                            <i class="ph-fill ph-phone-call text-xl text-promedik-cyan"></i>
+                            <span data-key="menu-phone" class="font-bold editable-text">362 436-8602</span>
+                        </a>
+                        <a href="https://wa.me/5493624368602" target="_blank" class="bg-[#25D366] hover:bg-[#128C7E] text-white px-5 py-2 rounded-full font-bold transition-all shadow-md hover:shadow-lg flex items-center gap-2">
+                            <i class="ph-fill ph-whatsapp-logo text-xl"></i>
+                            Chat
+                        </a>
+                    </div>
+                </nav>
+
+                <!-- Botón Menú Móvil -->
+                <div class="md:hidden flex items-center no-print">
+                    <button id="mobile-menu-button" class="text-promedik-dark hover:text-promedik-cyan focus:outline-none p-2">
+                        <i class="ph ph-list text-3xl"></i>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Menú Móvil Desplegable -->
+        <div id="mobile-menu" class="hidden md:hidden bg-white border-t border-gray-100 no-print shadow-xl absolute w-full">
+            <div class="px-4 pt-2 pb-6 space-y-1">
+                <a href="#alquiler" class="block px-3 py-3 text-promedik-gray hover:bg-promedik-light rounded-md font-medium">Condiciones de Alquiler</a>
+                <a href="#productos" class="block px-3 py-3 text-promedik-gray hover:bg-promedik-light rounded-md font-medium">Catálogo de Productos</a>
+                <a href="#contacto" class="block px-3 py-3 text-promedik-gray hover:bg-promedik-light rounded-md font-medium">Ubicación y Contacto</a>
+                <a href="tel:+5493624368602" class="block px-3 py-3 text-promedik-cyan font-bold mt-2 border-t border-gray-100 admin-disabled-link">Llamar: <span data-key="mobile-phone-link" class="editable-text inline-block">362 436-8602</span></a>
+            </div>
+        </div>
+    </header>
+
+    <main class="pt-32">
+        <!-- SECCIÓN HERO -->
+        <section class="hero-pattern relative py-20 lg:py-28 border-b border-gray-200">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10 text-center lg:text-left flex flex-col lg:flex-row items-center gap-12">
+                
+                <div class="lg:w-1/2 space-y-6">
+                    <div data-key="hero-tag" class="inline-block bg-white border border-promedik-cyan text-promedik-cyan font-bold px-4 py-1.5 rounded-full text-sm uppercase tracking-wider mb-2 shadow-sm editable-text">
+                        Servicio de Alquiler Promedik
+                    </div>
+                    <h1 data-key="hero-main-title" class="text-4xl md:text-5xl lg:text-6xl font-extrabold text-promedik-dark leading-tight editable-text">
+                        Alquilar elementos de rehabilitación <span class="text-promedik-cyan">es muy fácil</span>
+                    </h1>
+                    <p data-key="hero-sub" class="text-lg md:text-xl text-gray-600 font-light leading-relaxed max-w-2xl mx-auto lg:mx-0 editable-text">
+                        Acercate a nuestro local en <strong>Av. Sarmiento 512</strong> con tu DNI y retirá los elementos que necesites en el momento.
+                    </p>
+                    
+                    <div class="flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start pt-6 no-print">
+                        <a href="https://wa.me/5493624368602?text=Hola,%20quisiera%20consultar%20sobre%20el%20alquiler%20de%20un%20producto" target="_blank" class="w-full sm:w-auto bg-promedik-cyan hover:bg-promedik-cyanhover text-white px-8 py-4 rounded-xl font-bold text-lg transition-all shadow-lg shadow-promedik-cyan/30 flex items-center justify-center gap-2">
+                            <i class="ph-fill ph-whatsapp-logo text-2xl"></i> Consultar Disponibilidad
+                        </a>
+                        <a href="#productos" class="w-full sm:w-auto bg-white hover:bg-gray-50 border border-gray-200 text-promedik-dark px-8 py-4 rounded-xl font-bold text-lg transition-all flex items-center justify-center gap-2 shadow-sm">
+                            Ver Catálogo <i class="ph ph-arrow-down"></i>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Imagen Hero -->
+                <div class="lg:w-1/2 hidden md:block">
+                    <div class="relative editable-image-container">
+                        <div class="absolute -inset-4 bg-promedik-cyan/10 rounded-full blur-3xl"></div>
+                        <img src="https://placehold.co/800x600/00AEEF/FFFFFF?text=Elementos+Ortopedicos" data-key="hero-img" alt="Elementos Ortopédicos Promedik" class="rounded-2xl shadow-2xl relative z-10 border border-gray-200 object-cover w-full editable-image">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN ALQUILER -->
+        <section id="alquiler" class="py-20 bg-white">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <h2 data-key="cond-main-title" class="text-3xl md:text-4xl font-bold text-promedik-dark mb-4 editable-text">Condiciones de Alquiler</h2>
+                    <div class="h-1 w-24 bg-promedik-cyan mx-auto rounded-full"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-xl transition-shadow duration-300 group print-break-inside-avoid">
+                        <div class="bg-promedik-light w-16 h-16 rounded-2xl flex items-center justify-center text-promedik-cyan text-3xl mb-6 group-hover:scale-110 transition-transform">
+                            <i class="ph-fill ph-calendar-check"></i>
+                        </div>
+                        <h3 data-key="cond-title-1" class="text-xl font-bold text-promedik-dark mb-4 editable-text">Mínimo 15 días</h3>
+                        <p data-key="cond-desc-1" class="text-gray-600 leading-relaxed editable-text">
+                            Se alquila inicialmente por un período mínimo de 15 días.
+                        </p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-xl transition-shadow duration-300 group print-break-inside-avoid">
+                        <div class="bg-promedik-light w-16 h-16 rounded-2xl flex items-center justify-center text-promedik-cyan text-3xl mb-6 group-hover:scale-110 transition-transform">
+                            <i class="ph-fill ph-money"></i>
+                        </div>
+                        <h3 data-key="cond-title-2" class="text-xl font-bold text-promedik-dark mb-4 editable-text">Sistema de Depósito</h3>
+                        <p data-key="cond-desc-2" class="text-gray-600 leading-relaxed editable-text">
+                            Se recibe un depósito en <strong>EFECTIVO</strong> que se devuelve al finalizar el contrato.
+                        </p>
+                    </div>
+
+                    <div class="bg-white rounded-2xl p-8 border border-gray-100 shadow-sm hover:shadow-xl transition-shadow duration-300 group print-break-inside-avoid">
+                        <div class="bg-promedik-light w-16 h-16 rounded-2xl flex items-center justify-center text-promedik-cyan text-3xl mb-6 group-hover:scale-110 transition-transform">
+                            <i class="ph-fill ph-shield-check"></i>
+                        </div>
+                        <h3 data-key="cond-title-3" class="text-xl font-bold text-promedik-dark mb-4 editable-text">Primera Calidad</h3>
+                        <p data-key="cond-desc-3" class="text-gray-600 leading-relaxed editable-text">
+                            Productos revisados e higienizados. <strong>100% seguros</strong>.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN PRODUCTOS -->
+        <section id="productos" class="py-20 bg-gray-50 border-t border-gray-200">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="text-center mb-16">
+                    <span data-key="prod-section-tag" class="text-promedik-cyan font-bold tracking-wider uppercase text-sm editable-text">Nuestro Catálogo</span>
+                    <h2 data-key="prod-section-title" class="text-3xl md:text-4xl font-bold text-promedik-dark mt-2 mb-4 editable-text">Productos en Alquiler</h2>
+                    <div class="h-1 w-24 bg-promedik-cyan mx-auto rounded-full"></div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8" id="productos-grid">
+                    
+                    <!-- Producto 1 (Andador) -->
+                    <div class="product-card bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col border border-gray-100 print-break-inside-avoid relative">
+                        <button onclick="eliminarProducto(this)" class="admin-only absolute top-3 left-3 bg-red-500 hover:bg-red-600 text-white w-10 h-10 rounded-full items-center justify-center shadow-lg z-20 transition-transform hover:scale-110" title="Eliminar Producto">
+                            <i class="ph-fill ph-trash text-xl"></i>
+                        </button>
+                        <div class="h-56 bg-slate-100 flex items-center justify-center overflow-hidden relative editable-image-container p-2">
+                            <img src="https://placehold.co/600x400/F0F9FF/00AEEF?text=Andador" alt="Andador" class="max-w-full max-h-full object-contain editable-image">
+                            <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-promedik-cyan shadow-sm no-print editable-text">
+                                DISPONIBLE
+                            </div>
+                        </div>
+                        <div class="p-6 flex-1 flex flex-col">
+                            <h4 class="text-xl font-bold text-promedik-dark mb-2 editable-text">Andador Paso a Paso</h4>
+                            <div class="text-2xl font-black text-promedik-cyan mb-3 editable-text">$ Consultar</div>
+                            <p class="text-gray-600 text-sm mb-4 flex-1 editable-text">Ultraliviano, regulable, plegable.</p>
+                            <a href="https://wa.me/5493624368602" target="_blank" class="no-print admin-disabled-link w-full block text-center bg-promedik-light text-promedik-cyan hover:bg-promedik-cyan hover:text-white font-bold py-3 rounded-xl transition-colors border border-promedik-cyan/20">
+                                Pedir por WhatsApp
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Producto 2 (Muletas) -->
+                    <div class="product-card bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col border border-gray-100 print-break-inside-avoid relative">
+                        <button onclick="eliminarProducto(this)" class="admin-only absolute top-3 left-3 bg-red-500 hover:bg-red-600 text-white w-10 h-10 rounded-full items-center justify-center shadow-lg z-20 transition-transform hover:scale-110" title="Eliminar Producto">
+                            <i class="ph-fill ph-trash text-xl"></i>
+                        </button>
+                        <div class="h-56 bg-slate-100 flex items-center justify-center overflow-hidden relative editable-image-container p-2">
+                            <img src="https://placehold.co/600x400/F0F9FF/00AEEF?text=Muletas" alt="Muletas" class="max-w-full max-h-full object-contain editable-image">
+                            <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-promedik-cyan shadow-sm no-print editable-text">
+                                DISPONIBLE
+                            </div>
+                        </div>
+                        <div class="p-6 flex-1 flex flex-col">
+                            <h4 class="text-xl font-bold text-promedik-dark mb-2 editable-text">Muletas de Aluminio</h4>
+                            <div class="text-2xl font-black text-promedik-cyan mb-3 editable-text">$ Consultar</div>
+                            <p class="text-gray-600 text-sm mb-4 flex-1 editable-text">Regulables en axila y puño. Par completo.</p>
+                            <a href="https://wa.me/5493624368602" target="_blank" class="no-print admin-disabled-link w-full block text-center bg-promedik-light text-promedik-cyan hover:bg-promedik-cyan hover:text-white font-bold py-3 rounded-xl transition-colors border border-promedik-cyan/20">
+                                Pedir por WhatsApp
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Producto 3 (Bota Walker) -->
+                    <div class="product-card bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col border border-gray-100 print-break-inside-avoid relative">
+                        <button onclick="eliminarProducto(this)" class="admin-only absolute top-3 left-3 bg-red-500 hover:bg-red-600 text-white w-10 h-10 rounded-full items-center justify-center shadow-lg z-20 transition-transform hover:scale-110" title="Eliminar Producto">
+                            <i class="ph-fill ph-trash text-xl"></i>
+                        </button>
+                        <div class="h-56 bg-slate-100 flex items-center justify-center overflow-hidden relative editable-image-container p-2">
+                            <img src="https://placehold.co/600x400/F0F9FF/00AEEF?text=Bota+Walker" alt="Bota Walker" class="max-w-full max-h-full object-contain editable-image">
+                            <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-promedik-cyan shadow-sm no-print editable-text">
+                                DISPONIBLE
+                            </div>
+                        </div>
+                        <div class="p-6 flex-1 flex flex-col">
+                            <h4 class="text-xl font-bold text-promedik-dark mb-2 editable-text">Bota Walker Ortopédica</h4>
+                            <div class="text-2xl font-black text-promedik-cyan mb-3 editable-text">$ Consultar</div>
+                            <p class="text-gray-600 text-sm mb-4 flex-1 editable-text">Apta para ambos pies. Liviana y segura.</p>
+                            <a href="https://wa.me/5493624368602" target="_blank" class="no-print admin-disabled-link w-full block text-center bg-promedik-light text-promedik-cyan hover:bg-promedik-cyan hover:text-white font-bold py-3 rounded-xl transition-colors border border-promedik-cyan/20">
+                                Pedir por WhatsApp
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Botón Agregar Producto -->
+                    <div id="add-product-btn" class="admin-only bg-transparent border-4 border-dashed border-gray-300 rounded-2xl flex flex-col items-center justify-center text-gray-400 hover:text-promedik-cyan hover:border-promedik-cyan hover:bg-promedik-light transition-all cursor-pointer min-h-[400px] p-6" onclick="agregarProducto()">
+                        <i class="ph ph-plus-circle text-6xl mb-4"></i>
+                        <span class="font-bold text-xl">Añadir Producto</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECCIÓN CONTACTO -->
+        <section id="contacto" class="py-20 bg-white relative border-t border-gray-200">
+            <div class="container mx-auto px-4 sm:px-6 lg:px-8">
+                <div class="bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-200 print-break-inside-avoid">
+                    <div class="flex flex-col lg:flex-row">
+                        <div class="lg:w-1/3 bg-gray-50 p-10 flex flex-col justify-center border-r border-gray-200">
+                            <h2 data-key="contact-sec-title" class="text-3xl font-bold mb-8 text-promedik-dark editable-text">Contacto</h2>
+                            <div class="space-y-8">
+                                <div class="flex items-start gap-4">
+                                    <div class="bg-promedik-light p-3 rounded-lg text-promedik-cyan mt-1">
+                                        <i class="ph-fill ph-map-pin text-2xl"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-bold text-lg text-promedik-dark mb-1">Dirección</h5>
+                                        <p data-key="contact-address-text" class="text-gray-600 leading-relaxed editable-text">Av. Sarmiento 512, Resistencia, Chaco</p>
+                                    </div>
+                                </div>
+                                <div class="flex items-start gap-4">
+                                    <div class="bg-promedik-light p-3 rounded-lg text-promedik-cyan mt-1">
+                                        <i class="ph-fill ph-clock text-2xl"></i>
+                                    </div>
+                                    <div>
+                                        <h5 class="font-bold text-lg text-promedik-dark mb-1">Horarios</h5>
+                                        <p data-key="contact-hours-text" class="text-gray-600 editable-text">
+                                            Lun-Vie: 8:00-13:00 y 17:00-21:00 hs.<br>
+                                            Sábados: 8:00-13:00 hs.
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="lg:w-2/3 h-96 lg:h-auto min-h-[400px] no-print">
+                            <iframe src="https://maps.google.com/maps?q=Av.%20Sarmiento%20512,%20Resistencia,%20Chaco&t=&z=16&ie=UTF8&iwloc=&output=embed" class="w-full h-full border-0" allowfullscreen="" loading="lazy"></iframe>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="bg-promedik-dark text-gray-300 py-12 border-t border-gray-800">
+        <div class="container mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <p data-key="footer-copyright" class="editable-text">&copy; 2026 Promedik. Lun-Vie: 8-13 y 17-21hs | Sáb: 8-13hs.</p>
+            <a href="#" onclick="solicitarAdmin(event)" class="text-xs text-gray-600 underline mt-4 inline-block hover:text-promedik-cyan transition-colors">Acceso Administrador</a>
+        </div>
+    </footer>
+
+    <!-- LOGICA DE CONTROL DE DATOS Y ADMIN -->
+    <script>
+        const btn = document.getElementById('mobile-menu-button');
+        const menu = document.getElementById('mobile-menu');
+        if(btn && menu) {
+            btn.addEventListener('click', () => menu.classList.toggle('hidden'));
+        }
+
+        let activeImageElement = null;
+
+        // Modal estético para reemplazar alert/confirm
+        const modal = document.getElementById('custom-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const modalInputContainer = document.getElementById('modal-prompt-container');
+        const modalInput = document.getElementById('modal-input');
+        const modalBtnCancel = document.getElementById('modal-btn-cancel');
+        const modalBtnConfirm = document.getElementById('modal-btn-confirm');
+        const modalIconContainer = document.getElementById('modal-icon-container');
+
+        function showModal({ title, message, isPrompt = false, isConfirm = false, onConfirm, type = 'info' }) {
+            modalTitle.innerText = title;
+            modalMessage.innerText = message;
+            modalInput.value = '';
+            
+            if(type === 'error') {
+                modalIconContainer.className = "w-12 h-12 rounded-full flex items-center justify-center text-2xl bg-red-100 text-red-600";
+                modalIconContainer.innerHTML = '<i class="ph-fill ph-x-circle"></i>';
+            } else if(type === 'success') {
+                modalIconContainer.className = "w-12 h-12 rounded-full flex items-center justify-center text-2xl bg-green-100 text-green-600";
+                modalIconContainer.innerHTML = '<i class="ph-fill ph-check-circle"></i>';
+            } else {
+                modalIconContainer.className = "w-12 h-12 rounded-full flex items-center justify-center text-2xl bg-blue-100 text-promedik-cyan";
+                modalIconContainer.innerHTML = '<i class="ph-fill ph-info"></i>';
+            }
+
+            if(isPrompt) {
+                modalInputContainer.classList.remove('hidden');
+                modalBtnCancel.classList.remove('hidden');
+            } else if (isConfirm) {
+                modalInputContainer.classList.add('hidden');
+                modalBtnCancel.classList.remove('hidden');
+            } else {
+                modalInputContainer.classList.add('hidden');
+                modalBtnCancel.classList.add('hidden');
+            }
+
+            modal.classList.remove('hidden');
+
+            const handleConfirm = () => {
+                const val = isPrompt ? modalInput.value : true;
+                modal.classList.add('hidden');
+                cleanup();
+                if(onConfirm) onConfirm(val);
+            };
+
+            const handleCancel = () => {
+                modal.classList.add('hidden');
+                cleanup();
+            };
+
+            const cleanup = () => {
+                modalBtnConfirm.removeEventListener('click', handleConfirm);
+                modalBtnCancel.removeEventListener('click', handleCancel);
+            };
+
+            modalBtnConfirm.addEventListener('click', handleConfirm);
+            modalBtnCancel.addEventListener('click', handleCancel);
+        }
+
+        // Interceptor dinámico para construir el mensaje de WhatsApp al hacer clic
+        document.addEventListener('click', function(e) {
+            const link = e.target.closest('.admin-disabled-link');
+            
+            if (link && document.body.classList.contains('admin-active')) {
+                e.preventDefault();
+                return;
+            }
+            
+            const waBtn = e.target.closest('.product-card a[href*="wa.me"]');
+            if (waBtn && !document.body.classList.contains('admin-active')) {
+                const card = waBtn.closest('.product-card');
+                if (card) {
+                    const titleEl = card.querySelector('h4');
+                    const priceEl = card.querySelector('.text-2xl');
+                    
+                    const title = titleEl ? titleEl.textContent.trim() : 'un producto';
+                    const price = priceEl ? priceEl.textContent.trim() : '';
+                    
+                    let message = `Hola Promedik! Quisiera consultar por el alquiler del producto: *${title}*`;
+                    if (price && !price.includes('Consultar')) {
+                        message += ` (Precio publicado: *${price}*)`;
+                    }
+                    message += `. ¿Tienen disponibilidad en este momento?`;
+                    
+                    waBtn.href = `https://wa.me/5493624368602?text=${encodeURIComponent(message)}`;
+                }
+            }
+        });
+
+        // Solicitar acceso Admin
+        function solicitarAdmin(e) {
+            if(e) e.preventDefault();
+            showModal({
+                title: 'Acceso Administrador',
+                message: 'Por favor introduce la clave para activar la edición:',
+                isPrompt: true,
+                onConfirm: (password) => {
+                    if(password === "promedik") {
+                        activarModoAdmin(true);
+                    } else {
+                        showModal({
+                            title: 'Clave Incorrecta',
+                            message: 'La clave ingresada no es válida.',
+                            type: 'error'
+                        });
+                    }
+                }
+            });
+        }
+
+        // Activar el modo administrador
+        function activarModoAdmin(mostrarMensaje = false) {
+            document.body.classList.add('admin-active');
+            document.getElementById('admin-toolbar').classList.remove('hidden');
+            document.getElementById('btn-float-edit').classList.add('hidden');
+            localStorage.setItem('promedik_admin_active', 'true');
+            bindEditables();
+            
+            if (mostrarMensaje) {
+                showModal({
+                    title: '¡Acceso Concedido!',
+                    message: 'Edita los textos escribiendo sobre ellos o haz clic en las imágenes para cambiarlas. Todo se guardará automáticamente.',
+                    type: 'success'
+                });
+            }
+        }
+
+        // Asignar los eventos de edición de forma dinámica
+        function bindEditables(container = document) {
+            container.querySelectorAll('.editable-text').forEach(el => {
+                el.setAttribute('contenteditable', 'true');
+            });
+
+            container.querySelectorAll('.editable-image-container').forEach(containerEl => {
+                if (!containerEl.dataset.hasListener) {
+                    containerEl.dataset.hasListener = 'true';
+                    containerEl.addEventListener('click', function(e) {
+                        if (document.body.classList.contains('admin-active')) {
+                            const img = containerEl.querySelector('.editable-image');
+                            if (img) {
+                                activeImageElement = img;
+                                document.getElementById('admin-file-picker').click();
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        // Función de compresión automática de imágenes en tiempo real
+        function comprimirYAsignarImagen(file, targetImgElement) {
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const img = new Image();
+                img.onload = function() {
+                    const canvas = document.createElement('canvas');
+                    let width = img.width;
+                    let height = img.height;
+                    const maxDimension = 800; // Resolución excelente para el tamaño de las tarjetas
+
+                    if (width > height) {
+                        if (width > maxDimension) {
+                            height *= maxDimension / width;
+                            width = maxDimension;
+                        }
+                    } else {
+                        if (height > maxDimension) {
+                            width *= maxDimension / height;
+                            height = maxDimension;
+                        }
+                    }
+
+                    canvas.width = width;
+                    canvas.height = height;
+
+                    const ctx = canvas.getContext('2d');
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    // Convertimos la imagen cargada a JPEG de peso súper liviano (Calidad 0.7)
+                    const base64Optimizado = canvas.toDataURL('image/jpeg', 0.7);
+                    targetImgElement.src = base64Optimizado;
+
+                    // AUTO-GUARDAR AL SUBIR IMAGEN
+                    guardarCambiosEnNavegador(true);
+
+                    showModal({
+                        title: 'Foto Cargada y Guardada',
+                        message: 'La foto se ha optimizado y guardado con éxito de forma automática.',
+                        type: 'success'
+                    });
+                };
+                img.src = evt.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // Escuchador de selección de archivos locales
+        document.getElementById('admin-file-picker').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file && activeImageElement) {
+                if (!file.type.startsWith('image/')) {
+                    showModal({
+                        title: 'Formato inválido',
+                        message: 'El archivo seleccionado no es una imagen válida.',
+                        type: 'error'
+                    });
+                    return;
+                }
+                comprimirYAsignarImagen(file, activeImageElement);
+            }
+            this.value = '';
+        });
+
+        // Guardar todos los textos estáticos e imágenes, más las tarjetas de producto en localStorage
+        function guardarCambiosEnNavegador(silencioso = false) {
+            try {
+                // 1. Guardar textos e imágenes estáticos
+                const staticEdits = {};
+                document.querySelectorAll('[data-key]').forEach(el => {
+                    const key = el.getAttribute('data-key');
+                    if (el.tagName === 'IMG') {
+                        staticEdits[key] = el.src;
+                    } else {
+                        staticEdits[key] = el.innerHTML;
+                    }
+                });
+                localStorage.setItem('promedik_saved_static', JSON.stringify(staticEdits));
+
+                // 2. Guardar listado de productos dinámicos con todas sus descripciones
+                const listadoProductos = [];
+                document.querySelectorAll('.product-card').forEach(card => {
+                    const img = card.querySelector('.editable-image');
+                    const title = card.querySelector('h4');
+                    const price = card.querySelector('.text-2xl');
+                    const desc = card.querySelector('p');
+                    const badge = card.querySelector('.absolute.top-4.right-4');
+
+                    listadoProductos.push({
+                        img: img ? img.src : 'https://placehold.co/600x400/F0F9FF/00AEEF?text=Producto',
+                        title: title ? title.innerHTML : 'Nuevo Producto',
+                        price: price ? price.innerHTML : '$ Consultar',
+                        desc: desc ? desc.innerHTML : 'Descripción del producto.',
+                        badge: badge ? badge.innerHTML : 'DISPONIBLE'
+                    });
+                });
+                localStorage.setItem('promedik_saved_products', JSON.stringify(listadoProductos));
+
+                if (!silencioso) {
+                    showModal({
+                        title: '¡Cambios Guardados!',
+                        message: 'Tus modificaciones de fotos y textos se grabaron con éxito en este navegador. Se mantendrán incluso al salir.',
+                        type: 'success'
+                    });
+                }
+            } catch (err) {
+                console.error(err);
+                showModal({
+                    title: 'Error de Almacenamiento',
+                    message: 'Hubo un problema al intentar guardar los datos en tu navegador web local. Intenta reducir la cantidad de imágenes cargadas.',
+                    type: 'error'
+                });
+            }
+        }
+
+        // DEBOUNCE INTELIGENTE DE AUTO-GUARDADO AL ESCRIBIR TEXTOS (No congela el navegador al escribir)
+        let autoSaveTimeout = null;
+        function autoGuardarTextos() {
+            if (autoSaveTimeout) clearTimeout(autoSaveTimeout);
+            autoSaveTimeout = setTimeout(() => {
+                guardarCambiosEnNavegador(true); // Guarda de forma silenciosa e invisible en segundo plano
+            }, 1000); // 1 segundo después de que el usuario deja de escribir
+        }
+
+        // Escucha cualquier cambio de escritura sobre elementos editables
+        document.body.addEventListener('input', function(e) {
+            if (e.target.classList.contains('editable-text')) {
+                autoGuardarTextos();
+            }
+        });
+
+        // Crear una nueva tarjeta con la estructura consistente
+        function crearEstructuraTarjetaProducto(prod) {
+            const div = document.createElement('div');
+            div.className = "product-card bg-white rounded-2xl shadow-md hover:shadow-xl transition-all duration-300 overflow-hidden flex flex-col border border-gray-100 print-break-inside-avoid relative";
+            div.innerHTML = `
+                <button onclick="eliminarProducto(this)" class="admin-only absolute top-3 left-3 bg-red-500 hover:bg-red-600 text-white w-10 h-10 rounded-full items-center justify-center shadow-lg z-20 transition-transform hover:scale-110" title="Eliminar Producto">
+                    <i class="ph-fill ph-trash text-xl"></i>
+                </button>
+                <div class="h-56 bg-slate-100 flex items-center justify-center overflow-hidden relative editable-image-container p-2">
+                    <img src="${prod.img}" alt="Producto" class="max-w-full max-h-full object-contain editable-image">
+                    <div class="absolute top-4 right-4 bg-white/90 backdrop-blur-sm px-3 py-1 rounded-full text-xs font-bold text-promedik-cyan shadow-sm no-print editable-text">
+                        ${prod.badge}
+                    </div>
+                </div>
+                <div class="p-6 flex-1 flex flex-col">
+                    <h4 class="text-xl font-bold text-promedik-dark mb-2 editable-text">${prod.title}</h4>
+                    <div class="text-2xl font-black text-promedik-cyan mb-3 editable-text">${prod.price}</div>
+                    <p class="text-gray-600 text-sm mb-4 flex-1 editable-text">${prod.desc}</p>
+                    <a href="https://wa.me/5493624368602" target="_blank" class="no-print admin-disabled-link w-full block text-center bg-promedik-light text-promedik-cyan hover:bg-promedik-cyan hover:text-white font-bold py-3 rounded-xl transition-colors border border-promedik-cyan/20">
+                        Pedir por WhatsApp
+                    </a>
+                </div>
+            `;
+            return div;
+        }
+
+        // Cargar datos grabados desde el localStorage al iniciar
+        function cargarDatosGuardados() {
+            const staticData = localStorage.getItem('promedik_saved_static');
+            if (staticData) {
+                const staticEdits = JSON.parse(staticData);
+                Object.keys(staticEdits).forEach(key => {
+                    const el = document.querySelector(`[data-key="${key}"]`);
+                    if (el) {
+                        if (el.tagName === 'IMG') {
+                            el.src = staticEdits[key];
+                        } else {
+                            el.innerHTML = staticEdits[key];
+                        }
+                    }
+                });
+            }
+
+            const productsData = localStorage.getItem('promedik_saved_products');
+            if (productsData) {
+                const listado = JSON.parse(productsData);
+                const grid = document.getElementById('productos-grid');
+                if (grid && listado.length > 0) {
+                    grid.querySelectorAll('.product-card').forEach(card => card.remove());
+                    
+                    listado.forEach(prod => {
+                        const nuevaCard = crearEstructuraTarjetaProducto(prod);
+                        grid.insertBefore(nuevaCard, document.getElementById('add-product-btn'));
+                    });
+                }
+            }
+        }
+
+        // Duplicar o Agregar Producto
+        function agregarProducto() {
+            // Guardamos todo el estado actual (con textos modificados por el usuario) antes de insertar
+            guardarCambiosEnNavegador(true);
+
+            const grid = document.getElementById('productos-grid');
+            const nuevoProductoDefault = {
+                img: "https://placehold.co/600x400/F0F9FF/00AEEF?text=Nuevo+Producto",
+                title: "Nuevo Producto",
+                price: "$ Consultar",
+                desc: "Descripción del nuevo producto ortopédico.",
+                badge: "DISPONIBLE"
+            };
+
+            const nuevaCard = crearEstructuraTarjetaProducto(nuevoProductoDefault);
+            grid.insertBefore(nuevaCard, document.getElementById('add-product-btn'));
+            bindEditables(nuevaCard);
+
+            // Guardamos inmediatamente después de agregar
+            guardarCambiosEnNavegador(true);
+        }
+
+        // Eliminar Producto
+        function eliminarProducto(btnElement) {
+            showModal({
+                title: '¿Confirmar eliminación?',
+                message: '¿Estás seguro de que deseas quitar este producto de tu catálogo?',
+                isConfirm: true,
+                onConfirm: (confirmed) => {
+                    if (confirmed) {
+                        const card = btnElement.closest('.product-card');
+                        if (card) {
+                            card.remove();
+                            // Guardamos inmediatamente la lista actualizada sin el producto eliminado
+                            guardarCambiosEnNavegador(true);
+                        }
+                    }
+                }
+            });
+        }
+
+        // Borrar localStorage y restaurar diseño original
+        function restaurarOriginal() {
+            showModal({
+                title: '¿Restaurar Diseño Original?',
+                message: 'Se borrarán de forma definitiva todos los textos editados, productos nuevos y fotos cargadas para volver a la versión inicial de fábrica.',
+                isConfirm: true,
+                onConfirm: (confirmed) => {
+                    if (confirmed) {
+                        localStorage.removeItem('promedik_saved_static');
+                        localStorage.removeItem('promedik_saved_products');
+                        localStorage.removeItem('promedik_admin_active');
+                        location.reload();
+                    }
+                }
+            });
+        }
+
+        // Salir del administrador
+        function cerrarAdmin() {
+            localStorage.removeItem('promedik_admin_active');
+            location.reload();
+        }
+
+        // Guardar como PDF
+        function guardarComoPDF() {
+            window.print();
+        }
+
+        // Descargar el archivo limpio listo para enviar al cliente
+        function exportarClienteHTML() {
+            guardarCambiosEnNavegador(true);
+
+            const htmlClon = document.documentElement.cloneNode(true);
+
+            const toolbar = htmlClon.querySelector('#admin-toolbar');
+            if (toolbar) toolbar.remove();
+
+            const floatBtn = htmlClon.querySelector('#btn-float-edit');
+            if (floatBtn) floatBtn.remove();
+
+            const filePicker = htmlClon.querySelector('#admin-file-picker');
+            if (filePicker) filePicker.remove();
+
+            const customModal = htmlClon.querySelector('#custom-modal');
+            if (customModal) customModal.remove();
+
+            htmlClon.classList.remove('admin-active');
+            const bodyClon = htmlClon.querySelector('body');
+            if(bodyClon) bodyClon.classList.remove('admin-active');
+
+            htmlClon.querySelectorAll('.admin-only').forEach(el => el.remove());
+
+            const addBtn = htmlClon.querySelector('#add-product-btn');
+            if (addBtn) addBtn.remove();
+
+            htmlClon.querySelectorAll('[contenteditable]').forEach(el => {
+                el.removeAttribute('contenteditable');
+            });
+
+            htmlClon.querySelectorAll('[data-has-listener]').forEach(el => {
+                el.removeAttribute('data-has-listener');
+            });
+
+            const docHTML = "<!DOCTYPE html>\n" + htmlClon.outerHTML;
+
+            const blob = new Blob([docHTML], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            
+            const linkDescarga = document.createElement('a');
+            linkDescarga.href = url;
+            linkDescarga.download = 'productos_alquiler_cliente.html';
+            document.body.appendChild(linkDescarga);
+            linkDescarga.click();
+            document.body.removeChild(linkDescarga);
+            URL.revokeObjectURL(url);
+        }
+
+        // Carga inicial al cargar el documento
+        window.onload = function() {
+            cargarDatosGuardados();
+
+            if (localStorage.getItem('promedik_admin_active') === 'true') {
+                activarModoAdmin(false);
+            }
+        };
+    </script>
+</body>
+</html>
